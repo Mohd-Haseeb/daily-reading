@@ -9,3 +9,11 @@ A curated daily reading list (AI engineering, databases, distributed systems, ru
   `{"date":"YYYY-MM-DD","focus":"<title of focus item>","items":[{"title","url","source","area","why","summary","exercise"}]}`
 
 Read/done state is stored in your browser's localStorage.
+
+## Checks
+`python3 scripts/check_entries.py` validates every day file against the schema above, checks that `data/index.json` matches the files, and fails if any URL repeats (within a day or across days). It runs in GitHub Actions on every push or PR that touches `data/`.
+
+- `--seen` lists every URL already used.
+- `--check-url URL ...` reports whether candidate URLs were used before (exit 1 if any were).
+
+The digest task follows the steps in `CLAUDE.md` so it never picks a repeat. Two repeats from before the check existed (2026-12-03) are allowed in `GRANDFATHERED` in the script.
