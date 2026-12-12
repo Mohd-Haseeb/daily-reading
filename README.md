@@ -11,9 +11,30 @@ A curated daily reading list (AI engineering, databases, distributed systems, ru
 Read/done state is stored in your browser's localStorage.
 
 ## Checks
-`python3 scripts/check_entries.py` validates every day file against the schema above, checks that `data/index.json` matches the files, and fails if any URL repeats (within a day or across days). It runs in GitHub Actions on every push or PR that touches `data/`.
+`python3 scripts/check_entries.py` validates every day file against the schema above, checks that `data/index.json` matches the files, and fails on repeated works detected by URL or a known alias (within a day or across days). It runs on pushes and pull requests targeting `main`.
 
 - `--seen` lists every URL already used.
 - `--check-url URL ...` reports whether candidate URLs were used before (exit 1 if any were).
 
-The digest task follows the steps in `CLAUDE.md` so it never picks a repeat. Two repeats from before the check existed (2026-12-03) are allowed in `GRANDFATHERED` in the script.
+The digest task uses the pre-push checks in `CLAUDE.md` to catch repeats before publishing. Two repeats from before the check existed (2026-12-03) are allowed in `GRANDFATHERED` in the script.
+
+## Publishing gate
+
+The workflow validates the same commit that it packages. Only a successful
+check on `main` can stage and deploy the Pages artifact. Pull requests only
+run checks. The artifact contains `index.html` and `data/`, not repository
+tooling.
+
+**One-time setup after review:** Switch **Settings → Pages → Build and
+deployment → Source** from branch publishing to **GitHub Actions** before
+merging the patch. Leaving branch publishing enabled would let it bypass this
+workflow. After merging, verify that the first main run passes all three jobs
+and that the live Dec 7–9 and Dec 12 dates show the repaired readings. If the
+workflow needs a rerun after switching the source, use **Run workflow** on
+`main`. Don't switch back to branch publishing as a workaround for failed
+validation; correct the data and rerun instead.
+
+The checker catches normalized URLs, arXiv formats/versions, and explicit
+known aliases such as the Spanner mirror. It cannot recognize every arbitrary
+mirror or summary of a previously covered work. The digest author still
+checks that candidates cover genuinely new works.

@@ -1,7 +1,8 @@
 # Daily Reading: rules for the digest task
 
 The scheduled task that writes `data/entries/YYYY-MM-DD.json` must never
-repeat a read. Before committing a new day:
+repeat a read. Start from the latest `origin/main` before choosing
+candidates. Before committing a new day:
 
 1. **See what has been used.** Run
    `python3 scripts/check_entries.py --seen`
@@ -17,7 +18,9 @@ repeat a read. Before committing a new day:
    `data/index.json` with `areas` in the same order as the items' `area`.
 4. **Validate before committing.** Run `python3 scripts/check_entries.py`.
    It must print `OK`. If it reports errors, fix them; do not commit a
-   failing day. The same check runs in GitHub Actions on every push.
+   failing day. If main advances before your push, refresh and revalidate
+   against the updated archive; do not force-push. The GitHub Actions
+   Pages workflow independently gates publication on passing validation.
 
 Schema (also in README.md): exactly 4 items per day; each item has non-empty
 string `title`, `url`, `source`, `area`, `why`, `summary`, `exercise`, and no
