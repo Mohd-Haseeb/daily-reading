@@ -51,21 +51,34 @@ var store={get:function(){try{return JSON.parse(localStorage.getItem('dr_done')|
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function safe(u){return /^https?:\/\//i.test(u||'')?u:'#'}
 function load(d){if(cache[d])return Promise.resolve(cache[d]);return fetch('data/entries/'+d+'.json',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(j){cache[d]=j;return j})}
-function key(d,i){return d+'#'+i}
+// Older marks used the slot, not the reading. Suppress that fallback only
+// for slots replaced by the December repair; leave all unrelated marks intact.
+var replacedSlots={
+ '2026-12-07':[0,1,2,3],
+ '2026-12-08':[0,2,3],
+ '2026-12-09':[0],
+ '2026-12-12':[0,1,2]
+};
+function key(d,it){return 'url:'+d+'#'+it.url}
+function isDone(s,d,it,i){
+ var k=key(d,it);
+ if(Object.prototype.hasOwnProperty.call(s,k))return !!s[k];
+ return (replacedSlots[d]||[]).indexOf(i)===-1&&!!s[d+'#'+i];
+}
 function card(d,it,i,focus){
- var done=store.get(),c=el('article','card'+(done[key(d,i)]?' done':'')+(focus?' focus':''));
+ var done=store.get(),c=el('article','card'+(isDone(done,d,it,i)?' done':'')+(focus?' focus':''));
  if(it.area)c.appendChild(el('span','tag',it.area));
  if(focus)c.appendChild(el('span','tag','Focus of the day'));
  var h=el('h2'),a=el('a',null,it.title);a.href=safe(it.url);a.target='_blank';a.rel='noopener noreferrer';h.appendChild(a);c.appendChild(h);
  if(it.source)c.appendChild(el('div','src',it.source));
  [['why','Why it matters'],['summary','Key ideas'],['exercise','Implement it']].forEach(function(f){
   if(!it[f[0]])return;c.appendChild(el('h3',null,f[1]));c.appendChild(el('p',f[0]==='exercise'?'ex':'',it[f[0]]));});
- var l=el('label','chk'),cb=document.createElement('input');cb.type='checkbox';cb.checked=!!done[key(d,i)];
- cb.onchange=function(){var s=store.get();if(cb.checked)s[key(d,i)]=1;else delete s[key(d,i)];store.set(s);c.classList.toggle('done',cb.checked)};
+ var l=el('label','chk'),cb=document.createElement('input');cb.type='checkbox';cb.checked=isDone(done,d,it,i);
+ cb.onchange=function(){var s=store.get();s[key(d,it)]=cb.checked?1:0;store.set(s);c.classList.toggle('done',cb.checked)};
  l.appendChild(cb);l.appendChild(document.createTextNode('Read / done'));c.appendChild(l);
  return c}
 function pass(d,it,i){
- var a=$('area').value,s=$('st').value,q=$('q').value.toLowerCase(),done=store.get()[key(d,i)];
+ var a=$('area').value,s=$('st').value,q=$('q').value.toLowerCase(),done=isDone(store.get(),d,it,i);
  if(a&&it.area!==a)return false;if(s==='done'&&!done)return false;if(s==='todo'&&done)return false;
  if(q&&JSON.stringify(it).toLowerCase().indexOf(q)<0)return false;return true}
 function render(){
