@@ -17,7 +17,8 @@ Checks:
     same areas as the items
   * no URL appears twice, within a day or across days (URLs are normalized
     first, so http/https, "www.", trailing slashes, #fragments, utm_* params
-    and arXiv abs/pdf/version variants count as the same read)
+    and arXiv abs/pdf/html/version variants count as the same read;
+    known mirrors listed in WORK_ALIASES also compare equal)
 """
 import argparse
 import json
@@ -44,7 +45,7 @@ GRANDFATHERED = {
 }
 
 TRACKING_PARAMS = re.compile(r"^(utm_.*|ref|ref_src|fbclid|gclid|mc_cid|mc_eid)$", re.I)
-ARXIV_RE = re.compile(r"^/(?:abs|pdf)/([^/]+?)(?:v\d+)?(?:\.pdf)?/?$")
+ARXIV_RE = re.compile(r"^/(?:abs|pdf|html)/([^/]+?)(?:v\d+)?(?:\.pdf)?/?$")
 
 
 def normalize_url(url):
@@ -65,6 +66,19 @@ def normalize_url(url):
                if not TRACKING_PARAMS.match(k))
     )
     return urlunsplit(("https", host, path, query, ""))
+
+
+# Explicit publication aliases. URL normalization alone cannot establish that
+# two unrelated domains host the same work; add review-confirmed aliases here.
+WORK_ALIASES = {
+    "https://courses.cs.duke.edu/spring15/cps210/readings/spanner-osdi2012.pdf":
+        "https://research.google/pubs/spanner-googles-globally-distributed-database-2",
+}
+
+
+def work_url(url):
+    normalized = normalize_url(url)
+    return WORK_ALIASES.get(normalized, normalized)
 
 
 def load_entries(errors):
@@ -153,14 +167,14 @@ def check_index(days, errors):
 
 
 def collect_urls(days):
-    """Return {normalized_url: [(date, original_url), ...]} in date order."""
+    """Return {canonical_work_url: [(date, original_url), ...]} in date order."""
     seen = {}
     for path, data in days:
         if not isinstance(data, dict):
             continue
         for item in data.get("items") or []:
             if isinstance(item, dict) and isinstance(item.get("url"), str):
-                seen.setdefault(normalize_url(item["url"]), []).append((path.stem, item["url"]))
+                seen.setdefault(work_url(item["url"]), []).append((path.stem, item["url"]))
     return seen
 
 
@@ -193,7 +207,7 @@ def main():
         seen = collect_urls(days)
         status = 0
         for url in args.check_url:
-            uses = seen.get(normalize_url(url))
+            uses = seen.get(work_url(url))
             if uses:
                 print(f"USED   {url} (on {', '.join(d for d, _ in uses)})")
                 status = 1
@@ -211,7 +225,7 @@ def main():
             print(f"::error::{e}" if "GITHUB_ACTIONS" in os.environ else f"error: {e}")
         print(f"{len(errors)} problem(s) found in {len(days)} day file(s).", file=sys.stderr)
         return 1
-    print(f"OK: {len(days)} day file(s), no new repeated URLs.")
+    print(f"OK: {len(days)} day file(s), no new repeated works (normalized URLs and known aliases).")
     return 0
 
 

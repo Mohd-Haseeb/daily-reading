@@ -2,16 +2,14 @@ name: Check digest entries
 
 on:
   push:
-    paths:
-      - "data/**"
-      - "scripts/check_entries.py"
-      - ".github/workflows/check-entries.yml"
+    branches: [main]
   pull_request:
-    paths:
-      - "data/**"
-      - "scripts/check_entries.py"
-      - ".github/workflows/check-entries.yml"
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: daily-reading-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -24,5 +22,36 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate schema and reject repeated URLs
+      - name: Test the duplicate checker
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Validate schema and reject repeated works
         run: python3 scripts/check_entries.py
+
+  stage-pages:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage the static site
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -R data _site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: stage-pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the validated artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
